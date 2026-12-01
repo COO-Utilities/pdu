@@ -2,7 +2,8 @@
 
 Minimal Python package for controlling PDUs.  
 Currently includes a **Telnet** driver for **Eaton EMAT-08 / EMAT-10** units and **SSH** drivers for
-**DLI DC3** and **WTI NPS Series** units.
+**DLI DC3** and **WTI NPS Series** units, and an **SNMP** driver for reading
+**APC UPS** units.
 
 - Thread-safe send/receive
 
@@ -188,6 +189,54 @@ Notes:
   are best guesses and have not been checked against a real unit yet.
 - Not yet implemented: setting plug names (so `set-plug-names` doesn't support
   WTI yet), plug groups, current metering (`/M`) and alarm status (`/AS`).
+
+### Use the APC UPS SNMP driver
+
+The UPS is read over SNMP (UDP port 161) through its Network Management Card,
+using the APC PowerNet MIB. Enable SNMP v1 (or v2c) access on the card and set a
+read community. The driver has its own SNMP GET code, so no SNMP library is
+needed. It is read-only. It is based on the hsUPS KTL dispatcher.
+
+```python
+from src.apc_ups import ApcUps
+
+# Create driver (1s read timeout, 1 retry)
+ups = ApcUps()
+
+# "Connect" (SNMP is connectionless, so this checks that the UPS answers)
+ups.connect(host="hispecups1", community="your_read_community")   # version="2c" also works
+assert ups.is_connected()
+
+# Initialize (reads model, name, firmware version and serial number)
+ups.initialize()
+
+# Single values, in engineering units
+ups.get_atomic_value("battery_capacity")    # percent
+ups.get_atomic_value("output_load")         # percent
+ups.get_atomic_value("output_status")       # e.g. "onLine", "onBattery"
+
+# Several values in one SNMP request (default: all items)
+print(ups.get_values(["input_voltage", "output_voltage", "runtime_remaining"]))
+
+# Any other OID, raw
+ups.get_oid("1.3.6.1.4.1.318.1.1.1.2.2.4.0")   # upsAdvBatteryReplaceIndicator
+
+ups.disconnect()
+```
+
+Items: `battery_capacity` (%), `battery_temperature` (°C), `battery_voltage` (V),
+`input_voltage` (V), `input_frequency` (Hz), `output_voltage` (V),
+`output_frequency` (Hz), `output_load` (%), `output_current` (A),
+`output_energy` (kWh), `runtime_remaining` (s), `battery_status`, `output_status`,
+plus the cached `model`, `name`, `version` and `serial`.
+
+Notes:
+
+- The telemetry uses the high precision (`...3.x`) OIDs, as hsUPS did. Older
+  cards that lack them reply `noSuchName` under SNMP v1, which fails the whole
+  request; with `version="2c"` only the missing items come back as `None`.
+- `runtime_remaining`, `battery_status`, `output_status` and the identity items
+  were not in hsUPS, and none of this has been checked against a real unit yet.
 
 ### Set plug names from a config file
 
