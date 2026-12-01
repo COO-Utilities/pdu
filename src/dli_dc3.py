@@ -189,7 +189,11 @@ class Dlidc3(HardwareSensorBase):
                 cmd = f"{GET_PREFIX} "
                 cmd += f"{self.outlet_commands['cycle_delay'][0].format(outlet_num=n)}"
                 cycle_delay = self._query_str(cmd)
-                self.outlet_cycle_delay.append(int(cycle_delay) if cycle_delay is not None else 0)
+                try:
+                    self.outlet_cycle_delay.append(int(cycle_delay or 0))
+                except ValueError:
+                    self.report_warning(f"Bad cycle delay for outlet {n+1}: {cycle_delay!r}")
+                    self.outlet_cycle_delay.append(0)
                 # outlet lock state
                 cmd = f"{GET_PREFIX} {self.outlet_commands['locked'][0].format(outlet_num=n)}"
                 locked = self._query_str(cmd)
