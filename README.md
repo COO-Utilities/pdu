@@ -2,8 +2,9 @@
 
 Minimal Python package for controlling PDUs.  
 Currently includes a **Telnet** driver for **Eaton EMAT-08 / EMAT-10** units and **SSH** drivers for
-**DLI DC3** and **WTI NPS Series** units, and an **SNMP** driver for reading
-**APC UPS** units.
+**DLI DC3** and **WTI NPS Series** units, an **SNMP** driver for reading
+**APC UPS** units, and a **Modbus/TCP** driver for **Phoenix Contact CAPAROC**
+circuit breaker systems with a PM MB power module.
 
 - Thread-safe send/receive
 
@@ -237,6 +238,54 @@ Notes:
   request; with `version="2c"` only the missing items come back as `None`.
 - `runtime_remaining`, `battery_status`, `output_status` and the identity items
   were not in hsUPS, and none of this has been checked against a real unit yet.
+
+### Use the Phoenix Contact CAPAROC PM MB Modbus/TCP driver
+
+The PM MB power module is a Modbus/TCP server (port 502, unit 1) in front of
+the CAPAROC circuit breaker modules. Its factory default is the static address
+`192.168.1.2`; DHCP and BootP can be selected in its web interface. Register
+addresses follow the CAPAROC online documentation, "Modbus TCP register".
+
+```python
+from src.caparoc_pm_mb import CaparocPmMb
+
+# Create driver (3s read timeout)
+pdu = CaparocPmMb()
+
+# Connect over Modbus/TCP (port 502)
+pdu.connect(host="192.168.1.2")
+assert pdu.is_connected()
+
+# Initialize (reads product name, serial, firmware and every module's channel count)
+pdu.initialize()
+print(pdu.module_channels, pdu.outlet_count)   # e.g. [4] 4
+
+# Switch channels; channels are numbered 1..N across all modules in rail order
+pdu.outlet_on(3)
+pdu.outlet_off(3)
+print("Status:", pdu.outlet_status(3))
+
+# Channel values: load current (A), status bits, nominal (trip) current (A)
+print(pdu.get_channel_current(3), pdu.get_channel_status(3), pdu.get_nominal_current(3))
+
+# Power module values: input voltage (V), total current (A), temperature (°C)
+print(pdu.get_input_voltage(), pdu.get_total_current(), pdu.get_temperature())
+
+# Generic getter; channel items take the channel number as a suffix
+pdu.get_atomic_value("current3")   # also state, status, errors, nominal
+
+# Clear latched channel errors on every module
+pdu.reset_errors()
+
+pdu.disconnect()
+```
+
+Notes:
+
+- The register map gives the input voltage in V, but the PM MB reports it in 0.01 V;
+  `get_input_voltage()` scales it.
+- Channel registers reserve four slots per module, so a 1- or 2-channel module
+  still shifts the next module's channels by four registers.
 
 ### Set plug names from a config file
 
