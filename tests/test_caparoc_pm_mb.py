@@ -25,7 +25,7 @@ class FakePmMb:
     def __init__(self):
         self.registers = {
             cap.MODULE_COUNT: 2, cap.MODULE_CHANNELS: 4, cap.MODULE_CHANNELS + 1: 2,
-            cap.GLOBAL_STATUS: 0, cap.TOTAL_CURRENT: 3, cap.INPUT_VOLTAGE: 2345,
+            cap.GLOBAL_STATUS: 0, cap.TOTAL_CURRENT: 15, cap.INPUT_VOLTAGE: 2345,
             cap.TEMPERATURE: 0xFFFB, cap.GLOBAL_ERROR_RESET: 0,
         }
         for base, text in ((cap.PRODUCT_NAME, "CAPAROC PM MB"),
@@ -142,7 +142,7 @@ def test_switching(fake, pdu):
 def test_device_values(pdu):
     """ scaling of the power module values """
     assert pdu.get_input_voltage() == 23.45
-    assert pdu.get_total_current() == 3
+    assert pdu.get_total_current() == 1.5
     assert pdu.get_temperature() == -5
     assert pdu.get_global_status() == 0
 
