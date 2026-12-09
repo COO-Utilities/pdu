@@ -11,6 +11,7 @@ from __future__ import annotations
 import socket
 import struct
 import threading
+import time
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from hardware_device_base import HardwareSensorBase
@@ -20,6 +21,9 @@ READ_HOLDING_REGISTERS = 3
 WRITE_SINGLE_REGISTER = 6
 MBAP_HEADER = struct.Struct(">HHHB")
 STRING_REGISTERS = 16
+
+# The PM MB resets a connection idle for about 30 s, so reopen one idle longer than this
+IDLE_RECONNECT = 25.0
 
 # Channel registers reserve four slots per module, whatever its channel count
 SLOTS_PER_MODULE = 4
@@ -73,7 +77,8 @@ class CaparocPmMb(HardwareSensorBase):  # type: ignore[misc]
 
     def __init__(self, log: bool = True,
                  logfile: str = __name__.rsplit(".", 1)[-1],
-                 read_timeout: float = 3.0, unit_id: int = 1):
+                 read_timeout: float = 3.0, unit_id: int = 1,
+                 idle_reconnect: float = IDLE_RECONNECT):
 
         super().__init__(log, logfile)
 
@@ -92,7 +97,9 @@ class CaparocPmMb(HardwareSensorBase):  # type: ignore[misc]
         self.port: int = 0
         self.read_timeout = read_timeout
         self.unit_id = unit_id
+        self.idle_reconnect = idle_reconnect
         self._sock: Optional[socket.socket] = None
+        self._last_io = 0.0
         self._transaction = 0
 
     def connect(self, host: str, port: int = MODBUS_PORT) -> None:  # pylint: disable=W0221
@@ -105,14 +112,21 @@ class CaparocPmMb(HardwareSensorBase):  # type: ignore[misc]
             self.disconnect()
         self.host = host
         self.port = port
+        if self._open():
+            self.report_info(f"Connected to {host}:{port}")
+
+    def _open(self) -> bool:
+        """Open the socket to host and port, True on success"""
         try:
-            self._sock = socket.create_connection((host, port), timeout=self.read_timeout)
+            self._sock = socket.create_connection((self.host, self.port),
+                                                  timeout=self.read_timeout)
         except OSError as ex:
-            self.report_error(f"Could not connect to {host}:{port}: {ex}")
-            self._sock = None
-            return
+            self.report_error(f"Could not connect to {self.host}:{self.port}: {ex}")
+            self._drop()
+            return False
+        self._last_io = time.monotonic()
         self._set_connected(True)
-        self.report_info(f"Connected to {host}:{port}")
+        return True
 
     def disconnect(self) -> None:
         """Close the Modbus/TCP connection"""
@@ -145,7 +159,9 @@ class CaparocPmMb(HardwareSensorBase):  # type: ignore[misc]
             try:
                 header = self._recv_exact(MBAP_HEADER.size)
                 _, _, length, _ = MBAP_HEADER.unpack(header)
-                return header + self._recv_exact(length - 1)
+                reply = header + self._recv_exact(length - 1)
+                self._last_io = time.monotonic()
+                return reply
             except (OSError, ConnectionError) as ex:
                 self.report_error(f"Failed to read Modbus reply: {ex}")
                 self._drop()
@@ -172,6 +188,9 @@ class CaparocPmMb(HardwareSensorBase):  # type: ignore[misc]
     def _request(self, pdu: bytes) -> Optional[bytes]:
         """Send a request PDU and return the reply PDU, None on any failure"""
         with self.lock:
+            if self.is_connected() and time.monotonic() - self._last_io > self.idle_reconnect:
+                self._drop()
+                self._open()
             self._transaction = (self._transaction + 1) & 0xFFFF
             frame = MBAP_HEADER.pack(self._transaction, 0, len(pdu) + 1, self.unit_id) + pdu
             if not self._send_command(frame):
