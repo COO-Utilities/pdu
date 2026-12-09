@@ -40,8 +40,9 @@ CHANNEL_ERRORS = 0x6090
 CHANNEL_CONTROL = 0xC010
 CHANNEL_NOMINAL = 0xC050
 
-# The register map gives the input voltage in V, but the PM MB reports 0.01 V
+# The register map gives these in V and A, but the PM MB reports 0.01 V and 0.1 A
 VOLTAGE_SCALE = 0.01
+TOTAL_CURRENT_SCALE = 0.1
 CHANNEL_CURRENT_SCALE = 0.001
 
 # Per-channel items for get_atomic_value: name -> (register base, scale)
@@ -300,9 +301,10 @@ class CaparocPmMb(HardwareSensorBase):  # type: ignore[misc]
         value = self._read_one(INPUT_VOLTAGE)
         return None if value is None else round(value * VOLTAGE_SCALE, 2)
 
-    def get_total_current(self) -> Optional[int]:
+    def get_total_current(self) -> Optional[float]:
         """Return the total system current in A"""
-        return self._read_one(TOTAL_CURRENT)
+        value = self._read_one(TOTAL_CURRENT)
+        return None if value is None else round(value * TOTAL_CURRENT_SCALE, 1)
 
     def get_temperature(self) -> Optional[int]:
         """Return the power module internal temperature in degrees C"""
