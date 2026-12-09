@@ -1,8 +1,10 @@
 """ Basic tests for caparoc_pm_mb against a simulated PM MB """
 # pylint: disable=redefined-outer-name,too-few-public-methods
 import socketserver
+import socket
 import struct
 import threading
+import time
 
 import pytest
 
@@ -23,6 +25,8 @@ class FakePmMb:
     """
 
     def __init__(self):
+        self.connections = 0
+        self.idle_timeout = None
         self.registers = {
             cap.MODULE_COUNT: 2, cap.MODULE_CHANNELS: 4, cap.MODULE_CHANNELS + 1: 2,
             cap.GLOBAL_STATUS: 0, cap.TOTAL_CURRENT: 15, cap.INPUT_VOLTAGE: 2345,
@@ -67,8 +71,13 @@ def fake():
     class Handler(socketserver.BaseRequestHandler):
         """ answer Modbus/TCP frames until the client closes """
         def handle(self):
+            device.connections += 1
+            self.request.settimeout(device.idle_timeout)
             while True:
-                header = self.request.recv(7)
+                try:
+                    header = self.request.recv(7)
+                except socket.timeout:
+                    return
                 if len(header) < 7:
                     return
                 transaction, _, length, unit = struct.unpack(">HHHB", header)
@@ -108,6 +117,18 @@ def test_connect_failure():
     driver.connect("127.0.0.1", 1)
     assert not driver.is_connected()
     assert driver.outlet_status(1) is None
+
+
+def test_idle_reconnect(fake):
+    """ a connection idle past the device's timeout is reopened before the next request """
+    fake.idle_timeout = 0.3
+    driver = CaparocPmMb(log=False, idle_reconnect=0.2)
+    driver.connect("127.0.0.1", fake.port)
+    assert driver.get_input_voltage() == 23.45
+    time.sleep(0.5)
+    assert driver.get_input_voltage() == 23.45
+    assert fake.connections == 2
+    driver.disconnect()
 
 
 def test_initialize(pdu):
