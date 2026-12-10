@@ -1,10 +1,11 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=64", "setuptools-scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pdu"
-version = "0.1.0"
+# Version is taken from the latest git tag (e.g. v1.0.0) by setuptools-scm.
+dynamic = ["version"]
 description = "Power Distribution Unit low-level software"
 authors = [
     { name="Michael Langmayr", email="langmayr@caltech.edu" },
@@ -22,6 +23,11 @@ dependencies = [
 [project.scripts]
 set-plug-names = "pdu.set_plug_names:main"
 
+[project.optional-dependencies]
+dev = [
+    "pytest",
+]
+
 [tool.setuptools]
 package-dir = {"pdu" = "src"}
 packages = ["pdu"]
@@ -30,3 +36,6 @@ packages = ["pdu"]
 pythonpath = [
     "."
 ]
+
+[tool.setuptools_scm]
+# Empty section enables setuptools-scm; the version comes from git tags.
