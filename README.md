@@ -1,5 +1,7 @@
 # pdu — Low-level util for Power Distribution Units
 
+[![TeamCity](https://img.shields.io/github/checks-status/COO-Utilities/pdu/main?label=TeamCity)](http://plum.caltech.edu:8112/buildConfiguration/CooUtilities_pdu) [![version](https://img.shields.io/github/v/tag/COO-Utilities/pdu?sort=semver&label=version)](https://github.com/COO-Utilities/pdu/tags) ![python](https://img.shields.io/badge/python-%E2%89%A53.10-blue) <!-- teamcity-status -->
+
 Minimal Python package for controlling PDUs.  
 Currently includes a **Telnet** driver for **Eaton EMAT-08 / EMAT-10** units and **SSH** drivers for
 **DLI DC3** and **WTI NPS Series** units, an **SNMP** driver for reading
@@ -18,7 +20,7 @@ circuit breaker systems with a PM MB power module.
 
 ## Requirements
 
-- Python **3.8+** (tested on 3.8/3.10/3.12)
+- Python **3.10+** (tested on 3.10/3.12)
 - `pip`, `setuptools`, `wheel`
 - Network access to the PDU’s **TCP ASCII control port through telnet**
   - set up PDU to use telnet protocol (usually with port 23)
