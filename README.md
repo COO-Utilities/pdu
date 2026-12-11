@@ -20,7 +20,7 @@ circuit breaker systems with a PM MB power module.
 
 ## Requirements
 
-- Python **3.10+** (tested on 3.8/3.10/3.12)
+- Python **3.10+** (tested on 3.10/3.12)
 - `pip`, `setuptools`, `wheel`
 - Network access to the PDU’s **TCP ASCII control port through telnet**
   - set up PDU to use telnet protocol (usually with port 23)
